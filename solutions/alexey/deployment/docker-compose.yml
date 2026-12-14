@@ -1,0 +1,15 @@
+services:
+  screener:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      MS_TRANSPORT: local
+      MS_DB: /app/data/shadow.sqlite
+      MS_DIRECTION_FEATURE_SET: all
+    volumes:
+      - state:/app/data
+volumes:
+  state: {}

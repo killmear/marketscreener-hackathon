@@ -1,0 +1,25 @@
+{
+  "items": [
+    {
+      "schemaVersion": "direction.result.v1",
+      "modelVersion": "direction-1m-v1",
+      "status": "OK",
+      "symbol": "DEMO",
+      "timeframe": "1m",
+      "processingId": "847bb273-a954-4c50-b6bf-3eba50993be3",
+      "windowEndTimestamp": 1790902740000,
+      "windowClosedAt": 1790902800000,
+      "createdAt": 1790902810000,
+      "lastClose": 100.64,
+      "direction": 0,
+      "label": "NEUTRAL",
+      "confidence": 0.9580855984856103,
+      "probabilities": {
+        "SELL_HOLD": 0.036723132679666204,
+        "NEUTRAL": 0.9580855984856103,
+        "BUY_HOLD": 0.005191268834723572
+      },
+      "lowConfidence": false
+    }
+  ]
+}
