@@ -3,7 +3,7 @@ import json,os,sqlite3,time,hashlib
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,HTTPServer
 from ms_feed import ROOT
-from ms_engine import check,CONTRACT,MIN
+from ms_engine import check,CONTRACT,MIN,valid_symbol
 
 def log(event,**fields):
     print(json.dumps(dict(time_ms=time.time_ns()//1000000,event=event,**fields)),flush=True)
@@ -60,24 +60,31 @@ class Runtime:
         if self.db: self.db.close()
 
     def predict(self,env,item,now):
+        return self.predict_many(env,[item],now)[0]
+
+    def predict_many(self,env,items,now):
+        # Один HTTP-ответ — одна транзакция. При сбое в конце пакета повтор
+        # не должен потерять ответы ранее обработанных элементов.
+        with self.db:
+            self.db.execute('BEGIN IMMEDIATE')
+            return [self._predict(env,item,now) for item in items]
+
+    def _predict(self,env,item,now):
         err=check(env,item,now)
         if err: return {'status':err}
-        if len(item['symbol'])>64: return {'status':'INVALID_KEY'}
         s,t=item['symbol'],item['windowEndTimestamp']
         v=self.model.version
         from ms_tf import ingest
-        with self.db:
-            self.db.execute('BEGIN IMMEDIATE')
-            prev=self.db.execute('SELECT max(stamp) FROM delivered WHERE version=? AND symbol=?',(v,s)).fetchone()[0]
-            if prev is not None and t<=prev:
-                return {'status':'DUPLICATE' if t==prev else 'OUT_OF_ORDER'}
-            self.model.last.clear()
-            result=self.model.predict(env,item,now)
-            if result['status']!='OK': return result
-            ingest(self.db,s,[(t+(j-63)*MIN,*r) for j,r in enumerate(item['features'])],now)
-            self.db.execute('INSERT INTO delivered VALUES (?,?,?,?,?)',
-                (result['processing_id'],v,s,t,json.dumps(result,allow_nan=False)))
-            return result
+        prev=self.db.execute('SELECT max(stamp) FROM delivered WHERE version=? AND symbol=?',(v,s)).fetchone()[0]
+        if prev is not None and t<=prev:
+            return {'status':'DUPLICATE' if t==prev else 'OUT_OF_ORDER'}
+        self.model.last.clear()
+        result=self.model.predict(env,item,now)
+        if result['status']!='OK': return result
+        ingest(self.db,s,[(t+(j-63)*MIN,*r) for j,r in enumerate(item['features'])],now)
+        self.db.execute('INSERT INTO delivered VALUES (?,?,?,?,?)',
+            (result['processing_id'],v,s,t,json.dumps(result,allow_nan=False)))
+        return result
 
 class Handler(BaseHTTPRequestHandler):
     def setup(self):
@@ -110,24 +117,34 @@ class Handler(BaseHTTPRequestHandler):
         try:
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<=2000000: return self.send_json(413,{'status':'INVALID_SIZE'})
-            env=json.loads(self.rfile.read(n))
+            raw=self.rfile.read(n)
+            if len(raw)!=n: raise ValueError()
+            env=json.loads(raw)
             if not isinstance(env,dict): raise ValueError()
-            now=time.time_ns()//1000000
             if self.path=='/timeframe':
                 from ms_tf import online,STEPS
-                if not isinstance(env.get('symbol'),str) or env.get('timeframe') not in STEPS: raise ValueError()
+                if not valid_symbol(env.get('symbol')) or env.get('timeframe') not in STEPS: raise ValueError()
+            elif not isinstance(env.get('items'),list) or len(env['items'])>256: raise ValueError()
+        except (ValueError,TypeError,OverflowError,RecursionError):
+            return self.send_json(400,{'status':'BAD_INPUT'})
+        except (TimeoutError,ConnectionError):
+            self.close_connection=True
+            return
+        try:
+            now=time.time_ns()//1000000
+            if self.path=='/timeframe':
                 results=[online(rt.db,rt.tf,env['symbol'],env['timeframe'],now)]
             else:
-                if not isinstance(env.get('items'),list) or len(env['items'])>256: raise ValueError()
-                results=[rt.predict(env,i,now) for i in env['items']]
+                results=rt.predict_many(env,env['items'],now)
+        except Exception as ex:
+            log('failure',error=type(ex).__name__)
+            return self.send_json(503,{'status':'INFERENCE_FAILED'})
+        try:
             self.send_json(200,results)
             log('inference',route=self.path,count=len(results),ok=sum(r['status']=='OK' for r in results),
                 statuses=sorted({r['status'] for r in results}),elapsed_ms=round((time.monotonic()-start)*1000,1))
-        except (ValueError,TypeError,OverflowError,RecursionError):
-            self.send_json(400,{'status':'BAD_INPUT'})
-        except Exception as ex:
-            log('failure',error=type(ex).__name__)
-            self.send_json(503,{'status':'INFERENCE_FAILED'})
+        except (TimeoutError,ConnectionError):
+            log('client_disconnected',route=self.path)
 
 if __name__=='__main__':
     runtime=Runtime(Path(os.getenv('MS_MODELS',ROOT/'artifacts')),

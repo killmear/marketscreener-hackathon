@@ -7,7 +7,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from ms_engine import INPUT_COLUMNS,MIN,EVENT,STATE,valid,ROOT
+from ms_engine import INPUT_COLUMNS,MIN,EVENT,STATE,valid,ROOT,liquid_windows,valid_symbol,valid_probabilities
 from threadpoolctl import threadpool_limits
 
 STEPS={'1m':1,'5m':5,'15m':15,'1h':60,'4h':240,'1D':1440}
@@ -59,7 +59,7 @@ def initialize(db):
     db.execute('CREATE TABLE IF NOT EXISTS tf_delivered(model TEXT,symbol TEXT,tf TEXT,stamp INTEGER,PRIMARY KEY(model,symbol,tf,stamp))')
 
 def ingest(db,symbol,rows,now):
-    if not symbol: raise ValueError('INVALID_SYMBOL')
+    if not valid_symbol(symbol): raise ValueError('INVALID_SYMBOL')
     records=[]
     for stamp,*fields in rows:
         if stamp%MIN or stamp+MIN>now or len(fields)!=6: raise ValueError('INVALID_TIME')
@@ -77,21 +77,31 @@ def load_tf(path):
     return art
 
 def online(db,art,symbol,tf,now):
+    if not valid_symbol(symbol): return dict(status='INVALID_KEY')
+    if not isinstance(tf,str) or tf not in STEPS: return dict(status='INVALID_SCHEMA')
     width=STEPS[tf]*MIN
     end=now//width*width
     length=HISTORY[tf]
     bound=end-length*width
     data=db.execute('SELECT stamp,rd,o,h,l,c,v,received FROM bars WHERE symbol=? AND stamp>=? AND stamp<? ORDER BY stamp',
                     (symbol,bound,end)).fetchall()
-    result=dict(symbol=symbol,timeframe=tf,closed=end,model_version=art['version'])
+    result=dict(symbol=symbol,timeframe=tf,closed=end,model_version=art['version'],
+                feature_schema_version=SCHEMA,windowEndTimestamp=end-width,
+                windowCloseTimestamp=end)
     if len(data)!=length*STEPS[tf]:
         return dict(result,status='WARMUP',minutes=len(data),required=length*STEPS[tf])
     g=aggregate(pd.DataFrame(data,columns=FIELDS+['received']),STEPS[tf],now)
     if len(g)!=length or not g.complete.all(): return dict(result,status='GAP')
     if tf not in art['models']: return dict(result,status='INSUFFICIENT_TRAINING_DATA')
-    x=vectors(g[INPUT_COLUMNS].to_numpy()[None])
+    window=g[INPUT_COLUMNS].to_numpy()
+    # Обучение использует объём уже агрегированных свечей, а не отдельных минут.
+    if not liquid_windows(window): return dict(result,status='LOW_LIQUIDITY')
+    x=vectors(window[None])
     with threadpool_limits(limits=1):
-        p,q=[m.predict_proba(x)[0] for m in art['models'][tf]]
+        scores=[m.predict_proba(x) for m in art['models'][tf]]
+    if len(scores)!=2 or not all(valid_probabilities(v) for v in scores):
+        return dict(result,status='MODEL_ERROR')
+    p,q=[np.asarray(v[0],dtype=float) for v in scores]
     with db:
         inserted=db.execute('INSERT OR IGNORE INTO tf_delivered VALUES (?,?,?,?)',
             (art['version'],symbol,tf,end)).rowcount

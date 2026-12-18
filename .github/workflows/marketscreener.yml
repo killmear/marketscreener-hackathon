@@ -26,7 +26,7 @@ jobs:
       - run: python -m unittest test_dashboard -v
       - run: docker compose config --quiet
       - run: docker build -t marketscreener-ci .
-      - run: docker run --rm --network none --read-only --tmpfs /tmp:rw,size=256m marketscreener-ci python -m unittest test_ops.Aggregation -v
+      - run: docker run --rm --network none --read-only --tmpfs /tmp:rw,size=256m marketscreener-ci python -m unittest test_ops.Aggregation test_service_audit -v
       - name: Check health without weights
         run: |
           set -eu
