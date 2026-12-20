@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"><title>MarketScreener · Обзор инструментов</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#17283f;font:15px/1.45 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+header{background:#121f38;color:white}header>div,main{max-width:1260px;width:94%;margin:auto}
+header>div,.row,nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header>div{padding:18px 0;justify-content:space-between}header b{font-size:20px}a{color:#1454a4;text-underline-offset:3px}nav a{color:white}
+h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.7px;line-height:1.2;margin:0}main{padding:28px 0 42px}.title{justify-content:space-between}
+input,select,button{font:inherit;color:inherit;padding:9px 12px;border:1px solid #c5d0df;border-radius:9px;background:white;max-width:100%}
+button,select{cursor:pointer}button{background:#163b6a;color:white;border:1px solid #163b6a}button:disabled{opacity:.55}
+input{width:205px}label{display:flex;align-items:center;gap:8px}input[type=checkbox]{width:auto;accent-color:#154c87}
+#summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}
+#summary>div{padding:15px 20px;background:white;border-radius:12px;border:1px solid #dfe6ef;color:#536379}
+#summary strong{display:block;color:#152f50;font-size:28px;font-weight:650}#summary>div:first-child{background:#e5efff}
+#state,small,.explain{color:#51647b}#state{min-height:22px;margin-top:12px}#state.alert{color:#993910}
+article{border:1px solid #dce5ef;background:white;border-radius:15px;overflow:hidden}
+.tools{padding:16px;gap:10px}#total{margin-left:auto}
+table{width:100%;border-collapse:collapse;text-align:right}td,th{padding:12px 11px;border-top:1px solid #e6ecf2;white-space:nowrap}th{font-size:13px;font-weight:600;background:#f7f9fc;color:#52637c}
+td:first-child,th:first-child{text-align:left;padding-left:17px}td:last-child,th:last-child{padding-right:17px}
+tbody tr:hover{background:#f6faff}td a{font-weight:650}td svg{display:block;margin-left:auto}
+.up{color:#007353}.down{color:#b33945}.muted{color:#64758b}.late{color:#9e5310}
+.badge{padding:4px 9px;border-radius:8px;background:#eef2f7;font-size:14px;font-weight:600}
+.badge.up{background:#e2f5ee}.badge.down{background:#ffedef}.badge.late{background:#fff0d9}
+#empty{padding:20px;text-align:center}.explain{max-width:92ch;font-size:14px}.scroll{overflow:auto}
+#history summary{color:#154c87}#historyHint{max-width:96ch;color:#51647b}#history article{max-height:420px}#history th{position:sticky;top:0}#historyStatus{font-weight:600}
+summary{cursor:pointer;font-weight:600}details{margin-top:20px}
+@media(max-width:930px){#summary{grid-template-columns:1fr 1fr}.row{gap:9px}
+table,tbody{display:block}thead{display:none}tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 14px;padding:12px 16px;border-top:1px solid #dfe6ef}
+td,td:first-child,td:last-child{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:0;border:0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+td:before{content:attr(data-caption);font-size:12px;color:#627187}td:first-child{font-size:18px}td:first-child:before,td.chart:before{display:none}
+td.chart{justify-content:end}td.chart svg{max-width:100%}td:first-child{order:-2}td.chart{order:-1}
+#summary>div{padding:11px 13px}#summary strong{font-size:23px}
+.tools>*{flex:1 1 155px}#total{flex:0 1 auto}.tools label{flex-wrap:wrap}.tools select,.tools input[type=search]{width:100%}}
+@media(max-width:520px){header>div{gap:5px}main{padding-top:18px}#summary{gap:6px}#summary>div{font-size:13px}
+td{flex-direction:column;align-items:start}td:first-child,td.chart{justify-content:center}#summary strong{font-size:22px}}
+</style></head>
+<body><header><div><b>MarketScreener</b><nav><a href="index.html?tf=1m">График</a><a href="validation.html">Проверка моделей</a></nav></div></header>
+<main><div class="row title"><h1>Минутный скринер</h1><div class="row">
+<select hidden id="source"><option value="demo">Демо</option></select><button hidden id="refresh"></button></div></div>
+<div id="state" role="status">Запрашиваем данные…</div>
+<div id="summary"><div><strong id="symbols">—</strong>Инструментов</div><div><strong id="current">—</strong><span id="currentLabel">Свежих окон</span></div><div><strong id="events">—</strong>Разворотов</div><div><strong id="conflicts">—</strong>Различий V1 и V2</div></div>
+<article><div class="row tools">
+<input id="search" type="search" aria-label="Поиск по инструменту" placeholder="Поиск по тикеру">
+<select id="mode" aria-label="Модель разворота">
+<option value="v2">Разворот · V2</option><option value="turn">Разворот · V1</option>
+<option value="union">Объединение</option><option value="agree">Только согласие</option></select>
+<select id="filter" aria-label="Фильтр"><option value="all">Все инструменты</option><option value="event">Есть разворот</option><option value="different">V1 и V2 расходятся</option><option value="action">Есть действие</option></select>
+<label><input id="fresh" type="checkbox">Только свежие</label><small id="total"></small>
+</div>
+<div class="scroll"><table><thead><tr><th>Тикер</th><th>Цена</th><th>32 свечи</th><th>Изм.</th><th>Разворот</th><th>Тренд V1</th><th>Decision</th><th>Закрытие, МСК</th><th>Возраст</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="empty" hidden></p></article>
+<details id="history"><summary>Журнал разворотов за 30 минут <span id="historyCount"></span></summary>
+<p id="historyHint">Для выбранной модели и тикера показаны изменения цены относительно закрытия в момент прогноза. Условие выполнено, если все три следующие цены строго выше для разворота вверх или ниже для разворота вниз. Это только одно из условий разметки. Амплитуда и интервал между событиями здесь не проверяются.</p>
+<p id="historyStatus" role="status"></p>
+<article class="scroll"><table aria-label="Последующие закрытия" aria-describedby="historyHint"><thead><tr><th>Тикер</th><th>Закрытие, МСК</th><th>Разворот</th><th>+1 мин</th><th>+2 мин</th><th>+3 мин</th><th>Три закрытия</th></tr></thead><tbody id="historyRows"></tbody></table></article>
+</details>
+<details class="explain" open><summary>Как читать скринер</summary>
+<p>Тикер открывает график. Линия и процент показывают последние 32 последовательные цены закрытия и изменение между первой и последней. Пропуски не заполняются. Для модели нужны 64 минуты.</p>
+<p>Выбор модели меняет столбец разворота, счётчик событий и журнал. В журнале действуют выбор модели и поиск по тикеру. Фильтры текущих окон к нему не применяются. По умолчанию показана V2. Объединение принимает хотя бы один голос и отменяет конфликт знаков. Согласие требует двух одинаковых ответов. При нулевом объёме последней свечи разворот скрыт.</p>
+<p>Decision использует V1. Действия учебные. Окно старше 120 секунд помечается как устаревшее и исключается из текущих счётчиков событий. Запись и демо доступны для изучения истории. Реальные заявки не отправляются.</p></details>
+</main><script>'use strict'
+const $=id=>document.getElementById(id)
+const source=$('source'), mode=$('mode'), filter=$('filter')
+let preferredMode=mode.value
+let data=null, token=0, next=0, busy=false, anchor=0, failed=false
+const urlSource=new URLSearchParams(location.search).get('src')
+if(['record','live','demo'].includes(urlSource))source.value=urlSource
+if(location.hash==='#history')$('history').open=true
+const captions=[...$('rows').closest('table').querySelectorAll('th')].map(e=>e.textContent)
+const time=(t,full=false)=>new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:full?'2-digit':undefined,month:full?'2-digit':undefined,hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(t)
+const cls=x=>x>0?'up':x<0?'down':'muted'
+const eventText=x=>x==null?'—':['↓ Вниз','Нет','↑ Вверх'][x+1]
+function eventOf(x){return !x.liquid?0:x[mode.value]}
+function diff(x){return x.liquid&&x.v2!=null&&x.v2!==x.turn}
+function age(x){return Math.max(0,Math.floor((data.at+performance.now()-anchor-x.closed)/1000))}
+function fresh(x){return data.source!=='live'||(!failed&&x.fresh&&age(x)<=120)}
+function line(values){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),poly=document.createElementNS(ns,'polyline')
+ const lo=Math.min(...values),hi=Math.max(...values),range=hi-lo
+ svg.setAttribute('viewBox','0 0 100 30');svg.setAttribute('width',100);svg.setAttribute('height',30)
+ svg.setAttribute('aria-hidden','true')
+ poly.setAttribute('points',values.map((v,i)=>[2+i*96/Math.max(values.length-1,1),range?27-24*(v-lo)/range:15].join(',')).join(' '))
+ poly.setAttribute('fill','none');poly.setAttribute('stroke','currentColor');poly.setAttribute('stroke-width',1.8)
+ svg.append(poly);return svg
+}
+function drawHistory(needle){
+ const list=(data.recent||[]).filter(x=>x[mode.value]&&x.symbol.toUpperCase().includes(needle)&&
+   (data.source!=='live'||age(x)<1800))
+ const labels=[...document.querySelectorAll('#history th')].map(e=>e.textContent)
+ const body=document.createDocumentFragment()
+ let complete=0,passed=0
+ for(const x of list){
+   const side=x[mode.value]
+   const tr=document.createElement('tr')
+   function field(text,style=''){
+     const td=document.createElement('td')
+     td.dataset.caption=labels[tr.children.length]
+     td.textContent=text;td.className=style
+     tr.append(td)
+   }
+   field(x.symbol)
+   field(time(x.closed,data.source!=='live'),'muted')
+   field(eventText(side),cls(side))
+   for(let j=0;j<3;j++){
+     const v=x.changes[j]
+     field(v==null?'—':v.toLocaleString('ru-RU',{maximumSignificantDigits:4,signDisplay:'exceptZero'})+'%',cls(v))
+   }
+   if(x.status==='complete'&&x.changes.length===3){
+     complete++
+     const ok=x.changes.every(v=>v*side>0)
+     if(ok)passed++
+     field(ok?'Выполнено':'Не выполнено',ok?'up':'down')
+   }else if(x.status==='gap')field('Нет данных','muted')
+   else field('Ожидание','late')
+   body.append(tr)
+ }
+ $('historyRows').replaceChildren(body)
+ $('historyCount').textContent='· '+list.length
+ $('historyStatus').textContent=list.length?
+   'Условие выполнено для '+passed+' из '+complete+' проверенных. Без полных данных — '+(list.length-complete)+'.':
+   'Для этой модели и строки поиска нет разворотов за последние 30 минут источника.'
+ $('history').querySelector('article').hidden=!list.length
+}
+function draw(){
+ if(!data)return
+ const live=data.source==='live'
+ const active=data.items.filter(fresh)
+ $('symbols').textContent=data.items.length
+ $('currentLabel').textContent=live?'Свежих окон':'Окон в просмотре'
+ $('current').textContent=active.length
+ $('events').textContent=active.filter(r=>eventOf(r)).length
+ $('conflicts').textContent=active.filter(diff).length
+ const needle=$('search').value.trim().toUpperCase()
+ drawHistory(needle)
+ const items=data.items.filter(x=>x.symbol.toUpperCase().includes(needle)&&
+   (!live||!$('fresh').checked||fresh(x))&&
+   (filter.value==='all'||(fresh(x)&&(filter.value==='event'?eventOf(x):filter.value==='different'?diff(x):x.action))))
+ items.sort((x,y)=>Number(fresh(y))-Number(fresh(x))||Number(!!eventOf(y))-Number(!!eventOf(x))||x.symbol.localeCompare(y.symbol))
+ const body=document.createDocumentFragment()
+ for(const x of items){
+   const tr=document.createElement('tr')
+   function cell(text='',style='',badge=false){
+     const td=document.createElement('td')
+     td.dataset.caption=captions[tr.children.length]
+     const child=badge?document.createElement('span'):td
+     child.className=badge?'badge '+style:style
+     child.textContent=text
+     if(badge)td.append(child)
+     tr.append(td);return td
+   }
+   const link=document.createElement('a')
+   link.href=data.source==='demo'?'index.html?tf=1m':'/?'+new URLSearchParams({src:data.source,s:x.symbol,tf:'1m'})
+   link.textContent=x.symbol
+   cell().append(link)
+   cell(x.price.toLocaleString('ru-RU',{maximumSignificantDigits:9}))
+   cell('','chart '+cls(x.change)).append(line(x.prices))
+   cell(x.change==null?'—':x.change.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'})+'%',cls(x.change))
+   const ev=eventOf(x)
+   cell(eventText(ev),cls(ev),true).title=(!x.liquid?'Нет объёма · ':'')+'V1 '+eventText(x.turn)+' · V2 '+eventText(x.v2)
+   cell(['Снижение','Нейтрально','Рост'][x.state+1],cls(x.state))
+   cell(fresh(x)?['Продажа','Пропуск','Покупка'][x.action+1]:'Устарело',fresh(x)?cls(x.action):'late',true)
+   cell(time(x.closed,!live),'muted')
+   cell(live?age(x)+' с':'История',fresh(x)?'muted':'late')
+   body.append(tr)
+ }
+ $('rows').replaceChildren(body)
+ $('total').textContent=items.length+' из '+data.items.length
+ $('empty').hidden=!!items.length
+ $('empty').textContent=data.items.length?'По этому фильтру ничего не найдено.':live?'Ждём первое подходящее окно. Обновление автоматическое.':'В этом источнике нет сохранённых окон.'
+}
+async function load(){
+ const id=++token,src=source.value
+ busy=true;$('refresh').disabled=true;$('fresh').disabled=src!=='live'
+ if(data?.source!==src){
+   $('historyRows').replaceChildren();$('historyCount').textContent='';$('historyStatus').textContent=''
+   $('history').querySelector('article').hidden=true
+   data=null;$('rows').replaceChildren();$('empty').hidden=true
+   for(const name of ['symbols','current','events','conflicts','total'])$(name).textContent='—'
+ }
+ $('state').textContent='Получаем данные…'
+ try{
+   const d={"source":"demo","items":[{"symbol":"DEMO","closed":1705104000000,"received":1705104000000,"fresh":false,"ageSeconds":null,"price":87.80906043885244,"prices":[87.29241840562119,87.24683191447917,87.18282528644279,87.13417601034838,86.946177537989,87.05620093282033,87.10519851925697,87.18104242637021,87.16891760667754,87.13529816555605,87.3404117746834,87.51908077617074,87.76707556744859,87.83250297551105,88.07044042607654,87.99718174930014,87.96184006595611,88.17233805476165,88.3211964678444,88.26990551185916,88.0853923962832,88.04946718982217,87.92894514770957,88.2327362796628,88.36695920001543,88.23169832752858,88.04748823806699,87.91053779842741,87.8123394298783,87.78306760664748,87.97896247939553,87.80906043885244],"change":0.5918521249240305,"turn":0,"state":0,"action":0,"reason":"NO_TURN","v2":0,"union":0,"agree":0,"opposite":false,"liquid":true}],"recent":[{"symbol":"DEMO","closed":1705103940000,"turn":0,"v2":-1,"union":-1,"agree":0,"changes":[-0.19311666761572255],"status":"pending"},{"symbol":"DEMO","closed":1705103880000,"turn":0,"v2":1,"union":1,"agree":0,"changes":[0.22315792565583692,0.029610302890570317],"status":"pending"},{"symbol":"DEMO","closed":1705103820000,"turn":0,"v2":1,"union":1,"agree":0,"changes":[-0.03333452157279204,0.1897490154561643,-0.00373408913503237],"status":"complete"},{"symbol":"DEMO","closed":1705103580000,"turn":0,"v2":-1,"union":-1,"agree":0,"changes":[-0.15306724788469728,-0.36152761715533277,-0.5165068547339335],"status":"complete"},{"symbol":"DEMO","closed":1705103460000,"turn":0,"v2":1,"union":1,"agree":0,"changes":[0.34549616334291766,0.498145464579447,0.3443157191416635],"status":"complete"},{"symbol":"DEMO","closed":1705103220000,"turn":0,"v2":-1,"union":-1,"agree":0,"changes":[-0.05807321236178664,-0.2669846888306737,-0.3076603226510488],"status":"complete"},{"symbol":"DEMO","closed":1705103160000,"turn":-1,"v2":-1,"union":-1,"agree":-1,"changes":[0.16882665966087007,0.11065540423451647,-0.09860877050176242],"status":"complete"},{"symbol":"DEMO","closed":1705102980000,"turn":-1,"v2":-1,"union":-1,"agree":-1,"changes":[-0.08318191259404362,-0.12331079485357055,0.11570014660098327],"status":"complete"},{"symbol":"DEMO","closed":1705102920000,"turn":0,"v2":-1,"union":-1,"agree":0,"changes":[0.27089908918096484,0.18749183754334098,0.14725424650727792],"status":"complete"},{"symbol":"DEMO","closed":1705102860000,"turn":0,"v2":-1,"union":-1,"agree":0,"changes":[0.0745466425073893,0.3456476778639139,0.26217824892058594],"status":"complete"},{"symbol":"DEMO","closed":1705102800000,"turn":0,"v2":-1,"union":-1,"agree":0,"changes":[0.28336082723730005,0.35811870572759474,0.6299879352205551],"status":"complete"},{"symbol":"DEMO","closed":1705102380000,"turn":0,"v2":1,"union":1,"agree":0,"changes":[0.1265419572737958,0.18289588544417867,0.27012675546154163],"status":"complete"}],"at":1705104000000,"feed":null,"hasRecord":false}
+   if(id!==token)return
+   if(d.error)throw Error(d.error)
+   data=d;anchor=performance.now();failed=false
+   const missing=d.items.length>0&&d.items.every(x=>x.v2==null)&&!(d.recent||[]).some(x=>x.v2!=null)
+   for(const option of mode.options)option.disabled=missing&&option.value!=='turn'
+   mode.value=missing?'turn':preferredMode
+   const f=d.feed
+   $('state').className=''
+   $('state').textContent=src==='live'?'Опрос в '+time(f.receivedAt)+' МСК · окон '+f.total+' · новых прогнозов '+(f.counts.OK||0)+' · низкий объём '+(f.counts.LOW_LIQUIDITY||0)+' · повторов '+(f.counts.DUPLICATE||0):
+     src==='demo'?'Демо на синтетических свечах. Прогнозы рассчитаны заранее. Прямой эфир доступен в локальном приложении.':'Запись API. Для каждого инструмента показано последнее сохранённое окно.'
+   if(src==='live'&&!f.counts.OK){
+     $('state').className='alert'
+     const previous=d.items.reduce((t,x)=>Math.max(t,x.received),0)
+     $('state').textContent+=(f.total?' · Нет новых прогнозов.':' · API вернул пустой список.')+
+       (previous?' Последние сохранённые прогнозы получены в '+time(previous,true)+' МСК.':' Ожидаем первое подходящее окно.')
+   }
+   if(missing)$('state').textContent+=' · V2 недоступна, показана V1'
+   draw()
+ }catch(e){
+   if(id!==token)return
+   failed=true
+   $('state').className='alert'
+   $('state').textContent=e.message+(data?' Показаны предыдущие ответы.':'')
+   draw()
+ }finally{
+   if(id===token){
+     busy=false;$('refresh').disabled=false
+     const now=Date.now(),target=now+31000
+     next=target+(36000-target%60000+60000)%60000
+     if(next-now>68000)next=target
+   }
+ }
+}
+mode.addEventListener('input',()=>{preferredMode=mode.value})
+for(const id of ['mode','search','filter','fresh'])$(id).addEventListener('input',draw)
+source.onchange=()=>{filter.value='all';$('search').value='';load()}
+$('refresh').onclick=load
+function poll(){
+ if(document.hidden||source.value!=='live')return
+ if(!busy&&Date.now()>=next)load()
+ else if(data&&!$('rows').contains(document.activeElement))draw()
+}
+setInterval(poll,5000)
+document.addEventListener('visibilitychange',poll)
+load()
+</script></body></html>
