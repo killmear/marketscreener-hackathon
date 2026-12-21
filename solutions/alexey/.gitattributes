@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.png binary
+*.joblib binary
+*.zip binary
+manifests/*.json -text
+reports/*.json -text
+fixtures/*.json -text

@@ -1,0 +1,78 @@
+{
+  "direction_label": {
+    "version": "dir-label-v1",
+    "H": 10,
+    "vol_lookback": 60,
+    "deadband_z": 0.5,
+    "consistency": 0.6,
+    "sigma_floor": 0.0001
+  },
+  "turn_label": {
+    "version": "turn-greedy-time-v2",
+    "left": 3,
+    "right": 3,
+    "min_separation": 4,
+    "significance_k": 0.65,
+    "scale_lookback": 60,
+    "detect_delay_bars": 1
+  },
+  "decision_label": {
+    "version": "decision-label-v1",
+    "H": 10,
+    "vol_lookback": 60,
+    "entry_z": 1.0,
+    "max_adverse_z": 0.5,
+    "sigma_floor": 0.0001
+  },
+  "seed": 42,
+  "train_stride_1m": 6,
+  "fit_end": "2026-10-22",
+  "min_train": 2000,
+  "turn_grid": [
+    0.2,
+    0.25,
+    0.3,
+    0.35,
+    0.4,
+    0.45,
+    0.5,
+    0.55,
+    0.6,
+    0.65,
+    0.7,
+    0.75,
+    0.8
+  ],
+  "direction_grid": [
+    0,
+    0.4,
+    0.45,
+    0.5,
+    0.55,
+    0.6,
+    0.65,
+    0.7
+  ],
+  "decision_grid": [
+    0.25,
+    0.3,
+    0.35,
+    0.4,
+    0.45,
+    0.5,
+    0.55,
+    0.6,
+    0.65,
+    0.7,
+    0.75,
+    0.8
+  ],
+  "hgb": {
+    "learning_rate": 0.08,
+    "max_iter": 100,
+    "max_leaf_nodes": 31,
+    "min_samples_leaf": 100,
+    "l2_regularization": 2,
+    "early_stopping": false
+  }
+}

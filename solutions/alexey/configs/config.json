@@ -1,0 +1,13 @@
+{
+  "dataset": "marketscreener-2026-10-v1",
+  "version": "direction-1m-v1",
+  "seed": 42,
+  "bounds_utc": ["2026-10-01","2026-10-20","2026-10-24","2026-10-28"],
+  "lookback": 64,
+  "horizon": 10,
+  "deadband": 0.002,
+  "min_hits": 7,
+  "train_stride": 6,
+  "decision_weights": [1.0,1.3,1.6,1.9,2.1,2.3,2.5,2.7,2.9,3.1,3.4,3.7,4.0,4.5,5.0,6.0],
+  "low_confidence": 0.5
+}

@@ -1,0 +1,14 @@
+**
+!deployment/
+!deployment/Dockerfile
+!src/
+!src/**
+!manifests/
+!manifests/*.json
+!configs/
+!configs/*.json
+!artifacts/
+!artifacts/*.joblib
+!requirements.txt
+**/__pycache__/
+**/*.pyc
