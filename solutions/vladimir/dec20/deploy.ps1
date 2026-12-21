@@ -1,7 +1,7 @@
 ﻿param(
     [ValidateSet('decision','stack')] [string]$ProfileName='decision',
     [string]$ModelDirectory='./artifacts',
-    [string]$Release='2026.12.18',
+    [string]$Release='2026.12.20',
     [string]$Image='local/marketscreener:1.0',
     [int]$Port=8770,
     [switch]$Build

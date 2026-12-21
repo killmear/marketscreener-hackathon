@@ -6,7 +6,7 @@ services:
     ports:
       - "127.0.0.1:${MS_HOST_PORT:-8770}:8080"
     environment:
-      MS_RELEASE: ${MS_RELEASE:-2026.12.18}
+      MS_RELEASE: ${MS_RELEASE:-2026.12.20}
       MS_PROFILE: ${MS_PROFILE:-decision}
     volumes:
       - type: bind
