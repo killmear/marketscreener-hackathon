@@ -6,7 +6,7 @@
 
 **[Открыть скринер](https://killmear.github.io/marketscreener-hackathon/screener.html#history)** · **[Сравнить модели](https://killmear.github.io/marketscreener-hackathon/validation.html)** · **[Запустить локально](RUN.md)**
 
-[Скачать модели](https://raw.githubusercontent.com/killmear/marketscreener-hackathon/04eb2787da7f589e3463c2e1b9a2f3297c611a36/MarketScreener-Models.zip) · [Инструкция по запуску](RUN.md) · [Отчёты о проверке](solutions/vladimir/dec20/RESULTS.md)
+[Итоговый отчёт (PDF)](MarketScreener-Submission.pdf) · [Скачать модели](https://raw.githubusercontent.com/killmear/marketscreener-hackathon/04eb2787da7f589e3463c2e1b9a2f3297c611a36/MarketScreener-Models.zip) · [Инструкция по запуску](RUN.md) · [Отчёты о проверке](solutions/vladimir/dec20/RESULTS.md)
 
 ## Результаты пяти частей
 
